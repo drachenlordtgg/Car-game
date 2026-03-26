@@ -1,0 +1,1451 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+  <title>Auto Racer Deluxe</title>
+  <style>
+    :root {
+      --bg: #06111f;
+      --panel: rgba(8, 14, 25, 0.82);
+      --panel-strong: rgba(6, 10, 18, 0.95);
+      --line: rgba(255,255,255,0.12);
+      --text: #f6f7fb;
+      --muted: #9db0cc;
+      --accent: #47c2ff;
+      --accent-2: #9e6bff;
+      --good: #6dff8f;
+      --warn: #ffd95c;
+      --danger: #ff6c8e;
+      --shadow: 0 10px 30px rgba(0,0,0,0.35);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-top: env(safe-area-inset-top, 0px);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at top, #123159 0%, #08111f 40%, #04070d 100%);
+      font-family: Inter, Arial, Helvetica, sans-serif;
+      color: var(--text);
+      touch-action: none;
+    }
+
+    #app {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: linear-gradient(180deg, #0d2444 0%, #07111e 40%, #04070d 100%);
+    }
+
+    canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .hud {
+      position: absolute;
+      top: max(10px, var(--safe-top));
+      left: 10px;
+      right: 10px;
+      display: grid;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .row {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: stretch;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      box-shadow: var(--shadow);
+      border-radius: 18px;
+      backdrop-filter: blur(12px);
+    }
+
+    .stat {
+      padding: 10px 12px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .stat strong {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--muted);
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    .stat span {
+      font-size: 1.08rem;
+      font-weight: 800;
+    }
+
+    .compact {
+      flex: 0.9;
+    }
+
+    .bar-wrap {
+      padding: 10px 12px;
+      min-width: 0;
+      flex: 1.4;
+    }
+
+    .bar-wrap strong {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--muted);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .bar {
+      width: 100%;
+      height: 12px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.08);
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      transition: width 0.15s ease;
+    }
+
+    .controls {
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      bottom: calc(12px + var(--safe-bottom));
+      display: grid;
+      grid-template-columns: 1fr 1.2fr 1fr;
+      gap: 10px;
+      z-index: 15;
+      pointer-events: none;
+    }
+
+    .control-btn {
+      pointer-events: auto;
+      border: 1px solid rgba(255,255,255,0.12);
+      background: rgba(6, 10, 18, 0.75);
+      color: var(--text);
+      font-size: 1.05rem;
+      font-weight: 900;
+      border-radius: 22px;
+      min-height: 74px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(10px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+      touch-action: manipulation;
+    }
+
+    .control-btn:active,
+    .control-btn.active {
+      transform: scale(0.98);
+      background: rgba(22, 32, 54, 0.95);
+    }
+
+    .boost {
+      background: linear-gradient(180deg, rgba(71,194,255,0.35), rgba(158,107,255,0.28));
+    }
+
+    .menu-layer,
+    .modal-layer,
+    .name-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: rgba(2, 6, 14, 0.54);
+      backdrop-filter: blur(12px);
+    }
+
+    .hidden { display: none !important; }
+
+    .panel {
+      width: min(760px, 100%);
+      max-height: 100%;
+      overflow: auto;
+      background: var(--panel-strong);
+      border-radius: 28px;
+      border: 1px solid rgba(255,255,255,0.09);
+      box-shadow: 0 24px 60px rgba(0,0,0,0.5);
+      padding: 18px;
+    }
+
+    .hero {
+      padding: 16px;
+      border-radius: 22px;
+      background:
+        radial-gradient(circle at top right, rgba(71,194,255,0.22), transparent 35%),
+        radial-gradient(circle at top left, rgba(158,107,255,0.2), transparent 30%),
+        rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.07);
+      margin-bottom: 14px;
+    }
+
+    h1, h2, h3, p { margin: 0; }
+    h1 { font-size: clamp(1.9rem, 4vw, 3rem); }
+    h2 { font-size: 1.3rem; margin-bottom: 8px; }
+    .sub { color: var(--muted); line-height: 1.45; margin-top: 8px; }
+    .tiny { color: var(--muted); font-size: 0.9rem; }
+
+    .menu-buttons, .top-actions {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .menu-btn, .small-btn, .pill {
+      border: 1px solid rgba(255,255,255,0.11);
+      background: rgba(255,255,255,0.05);
+      color: var(--text);
+      border-radius: 18px;
+      padding: 14px 16px;
+      font-weight: 800;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+
+    .menu-btn.primary {
+      background: linear-gradient(135deg, rgba(71,194,255,0.95), rgba(158,107,255,0.95));
+      color: white;
+    }
+
+    .small-btn {
+      padding: 10px 12px;
+      border-radius: 14px;
+      font-size: 0.95rem;
+    }
+
+    .grid {
+      display: grid;
+      gap: 12px;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      margin-top: 12px;
+    }
+
+    .item {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 20px;
+      padding: 14px;
+    }
+
+    .item .price {
+      font-size: 0.92rem;
+      color: var(--warn);
+      font-weight: 800;
+      margin-top: 10px;
+    }
+
+    .item .meta {
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 0.92rem;
+      line-height: 1.4;
+    }
+
+    .item .actions {
+      margin-top: 12px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .badge {
+      padding: 7px 10px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.08);
+      font-size: 0.82rem;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+      margin-bottom: 12px;
+    }
+
+    .tab {
+      border: 1px solid rgba(255,255,255,0.11);
+      background: rgba(255,255,255,0.04);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 10px 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .tab.active {
+      background: rgba(71,194,255,0.18);
+      color: white;
+      border-color: rgba(71,194,255,0.35);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 10px 8px;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      font-size: 0.96rem;
+    }
+
+    th { color: var(--muted); font-weight: 800; }
+
+    .panel-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 6px;
+    }
+
+    .two-col {
+      display: grid;
+      gap: 12px;
+      grid-template-columns: 1.2fr 0.8fr;
+      margin-top: 10px;
+    }
+
+    .section-title {
+      margin-top: 10px;
+      margin-bottom: 6px;
+      font-size: 1rem;
+      color: var(--muted);
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,0.1);
+      background: rgba(255,255,255,0.04);
+      color: var(--text);
+      padding: 14px;
+      font-size: 1rem;
+      outline: none;
+      margin: 12px 0;
+    }
+
+    .footer-note {
+      margin-top: 14px;
+      color: var(--muted);
+      font-size: 0.88rem;
+      line-height: 1.45;
+    }
+
+    @media (max-width: 760px) {
+      .two-col {
+        grid-template-columns: 1fr;
+      }
+
+      .stat span {
+        font-size: 0.98rem;
+      }
+
+      .control-btn {
+        min-height: 68px;
+      }
+
+      .panel {
+        padding: 14px;
+        border-radius: 24px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <canvas id="game"></canvas>
+
+    <div class="hud">
+      <div class="row">
+        <div class="card stat compact"><strong>Punkte</strong><span id="scoreLabel">0</span></div>
+        <div class="card stat compact"><strong>Bestscore</strong><span id="bestLabel">0</span></div>
+        <div class="card stat compact"><strong>Coins</strong><span id="bankLabel">0</span></div>
+        <div class="card stat compact"><strong>Leben</strong><span id="livesLabel">3</span></div>
+      </div>
+      <div class="row">
+        <div class="card bar-wrap">
+          <strong>Nitro</strong>
+          <div class="bar"><div class="bar-fill" id="nitroFill"></div></div>
+        </div>
+        <div class="card stat compact"><strong>Tempo</strong><span id="speedLabel">0</span></div>
+      </div>
+    </div>
+
+    <div class="controls" id="controls">
+      <button class="control-btn" id="leftBtn">⟵ Links</button>
+      <button class="control-btn boost" id="boostBtn">⚡ Nitro</button>
+      <button class="control-btn" id="rightBtn">Rechts ⟶</button>
+    </div>
+
+    <div class="menu-layer" id="menuLayer">
+      <div class="panel">
+        <div class="hero">
+          <h1>Auto Racer Deluxe</h1>
+          <p class="sub">Ein Touch-Spiel für iPad und Handy: Weiche Autos aus, sammle Coins, kauf neue Skins, verbessere dein Auto und jag den Highscore.</p>
+          <div class="badge-row">
+            <div class="badge">Touch-Steuerung</div>
+            <div class="badge">Shop</div>
+            <div class="badge">Upgrades</div>
+            <div class="badge">Leaderboard</div>
+            <div class="badge">Achievements</div>
+          </div>
+          <div class="menu-buttons">
+            <button class="menu-btn primary" id="startBtn">Spiel starten</button>
+            <button class="menu-btn" id="shopBtn">Shop & Garage</button>
+            <button class="menu-btn" id="leaderBtn">Leaderboard</button>
+            <button class="menu-btn" id="achBtn">Achievements</button>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="item">
+            <h2>So spielst du</h2>
+            <p class="sub">Mit den Buttons unten links und rechts wechselst du die Spur. Mit Nitro wirst du kurz schneller. Sammle gelbe Coins, nimm blaue Schutzschilder mit und vermeide den Verkehr.</p>
+            <div class="badge-row">
+              <div class="badge">3 Spuren</div>
+              <div class="badge">Lokale Saves</div>
+              <div class="badge">Keine Maus nötig</div>
+            </div>
+          </div>
+          <div class="item">
+            <h2>Dein Profil</h2>
+            <p class="sub" id="profileSummary">Ladezustand…</p>
+            <div class="top-actions">
+              <button class="small-btn" id="pauseFromMenu">Pause/Weiter</button>
+              <button class="small-btn" id="resetProgressBtn">Alles zurücksetzen</button>
+            </div>
+          </div>
+        </div>
+
+        <p class="footer-note">Alles wird nur lokal auf deinem Gerät gespeichert. Für GitHub lädst du später einfach diese eine HTML-Datei hoch.</p>
+      </div>
+    </div>
+
+    <div class="modal-layer hidden" id="modalLayer">
+      <div class="panel">
+        <div class="panel-head">
+          <h2 id="modalTitle">Panel</h2>
+          <button class="small-btn" id="closeModalBtn">Schließen</button>
+        </div>
+        <div class="tabs hidden" id="shopTabs">
+          <button class="tab active" data-tab="skins">Skins</button>
+          <button class="tab" data-tab="upgrades">Upgrades</button>
+        </div>
+        <div id="modalContent"></div>
+      </div>
+    </div>
+
+    <div class="name-layer hidden" id="nameLayer">
+      <div class="panel" style="max-width: 520px;">
+        <h2>Game Over</h2>
+        <p class="sub" id="gameOverSummary">Dein Lauf ist vorbei.</p>
+        <input id="nameInput" type="text" maxlength="14" placeholder="Dein Name für das Leaderboard" />
+        <div class="top-actions">
+          <button class="menu-btn primary" id="saveScoreBtn">Score speichern</button>
+          <button class="menu-btn" id="skipScoreBtn">Überspringen</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+
+    const scoreLabel = document.getElementById('scoreLabel');
+    const bestLabel = document.getElementById('bestLabel');
+    const bankLabel = document.getElementById('bankLabel');
+    const livesLabel = document.getElementById('livesLabel');
+    const speedLabel = document.getElementById('speedLabel');
+    const nitroFill = document.getElementById('nitroFill');
+    const menuLayer = document.getElementById('menuLayer');
+    const modalLayer = document.getElementById('modalLayer');
+    const modalTitle = document.getElementById('modalTitle');
+    const modalContent = document.getElementById('modalContent');
+    const shopTabs = document.getElementById('shopTabs');
+    const nameLayer = document.getElementById('nameLayer');
+    const gameOverSummary = document.getElementById('gameOverSummary');
+    const profileSummary = document.getElementById('profileSummary');
+    const nameInput = document.getElementById('nameInput');
+
+    const STORAGE_KEY = 'auto-racer-deluxe-v1';
+
+    const defaultSave = {
+      bankCoins: 0,
+      bestScore: 0,
+      totalRuns: 0,
+      totalCoinsCollected: 0,
+      totalDistance: 0,
+      selectedSkin: 'default',
+      unlockedSkins: ['default'],
+      upgrades: {
+        engine: 0,
+        magnet: 0,
+        armor: 0,
+        coinMultiplier: 0,
+        nitro: 0
+      },
+      achievements: {},
+      leaderboard: []
+    };
+
+    const skinCatalog = [
+      { id: 'default', name: 'Street Blue', cost: 0, desc: 'Dein Startwagen mit klassischem Stil.', color: '#43c6ff', accent: '#9ce9ff' },
+      { id: 'taxi', name: 'Taxi Flash', cost: 140, desc: 'Gelber Stadtflitzer.', color: '#f4c542', accent: '#fff0aa' },
+      { id: 'police', name: 'City Patrol', cost: 220, desc: 'Blaulicht-Vibes ohne Sirene.', color: '#4e7dff', accent: '#b8ccff' },
+      { id: 'midnight', name: 'Midnight Shadow', cost: 300, desc: 'Dunkler Look für Nachtfahrten.', color: '#2a3145', accent: '#6f7b9a' },
+      { id: 'neon', name: 'Neon Pulse', cost: 420, desc: 'Leuchtet auf der Straße.', color: '#b45dff', accent: '#ffd3ff' },
+      { id: 'gold', name: 'Gold Rush', cost: 650, desc: 'Luxus und Glanz.', color: '#ffcf5d', accent: '#fff0b8' },
+      { id: 'cyber', name: 'Cyber Storm', cost: 900, desc: 'Futuristischer Endgame-Skin.', color: '#35ffd5', accent: '#cafff4' }
+    ];
+
+    const upgradeCatalog = [
+      { id: 'engine', name: 'Motor', baseCost: 110, maxLevel: 5, desc: 'Mehr Grundtempo und mehr Punkte pro Sekunde.' },
+      { id: 'magnet', name: 'Coin-Magnet', baseCost: 130, maxLevel: 5, desc: 'Coins werden aus größerer Entfernung angezogen.' },
+      { id: 'armor', name: 'Panzerung', baseCost: 160, maxLevel: 3, desc: 'Mehr Startleben für längere Runs.' },
+      { id: 'coinMultiplier', name: 'Coin-Multiplikator', baseCost: 180, maxLevel: 4, desc: 'Jeder Coin bringt mehr Bank-Coins.' },
+      { id: 'nitro', name: 'Nitro-Tank', baseCost: 150, maxLevel: 5, desc: 'Mehr Nitro und schnellere Aufladung.' }
+    ];
+
+    const achievementCatalog = [
+      { id: 'first_run', name: 'Erste Fahrt', desc: 'Starte deinen ersten Run.', reward: 25, check: (save, stats) => stats.startedRun },
+      { id: 'score_1000', name: 'Tacho 1000', desc: 'Erreiche 1000 Punkte in einem Run.', reward: 60, check: (save, stats) => stats.maxScoreRun >= 1000 },
+      { id: 'coins_25_run', name: 'Coin Hunter', desc: 'Sammle 25 Coins in einem Run.', reward: 70, check: (save, stats) => stats.maxCoinsRun >= 25 },
+      { id: 'coins_100_total', name: 'Sparkonto', desc: 'Sammle insgesamt 100 Coins.', reward: 90, check: (save) => save.totalCoinsCollected >= 100 },
+      { id: 'skin_collector', name: 'Sammler', desc: 'Schalte 3 Skins frei.', reward: 100, check: (save) => save.unlockedSkins.length >= 3 },
+      { id: 'best_5000', name: 'Asphalt-Legende', desc: 'Erreiche einen Bestscore von 5000.', reward: 180, check: (save) => save.bestScore >= 5000 }
+    ];
+
+    let save = loadSave();
+
+    const game = {
+      running: false,
+      paused: false,
+      over: false,
+      width: 0,
+      height: 0,
+      laneCenters: [],
+      laneWidth: 0,
+      roadX: 0,
+      roadWidth: 0,
+      baseSpeed: 330,
+      worldSpeed: 330,
+      time: 0,
+      score: 0,
+      runCoins: 0,
+      distance: 0,
+      spawnedShieldAt: 0,
+      lastTimestamp: 0,
+      leftPressed: false,
+      rightPressed: false,
+      boostPressed: false,
+      parallax: 0,
+      stripOffset: 0,
+      objects: [],
+      particles: [],
+      popups: [],
+      trafficSpawnTimer: 0,
+      coinSpawnTimer: 0,
+      shieldSpawnTimer: 6,
+      lanePulse: 0,
+      runStats: { startedRun: false, maxScoreRun: 0, maxCoinsRun: 0 },
+      player: {
+        lane: 1,
+        x: 0,
+        y: 0,
+        w: 0,
+        h: 0,
+        lives: 3,
+        maxLives: 3,
+        shield: 0,
+        invuln: 0,
+        nitro: 70,
+        nitroMax: 70,
+        nitroCooldown: 0,
+        moveLerp: 0.18
+      }
+    };
+
+    function loadSave() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(defaultSave);
+        const parsed = JSON.parse(raw);
+        return {
+          ...structuredClone(defaultSave),
+          ...parsed,
+          upgrades: { ...defaultSave.upgrades, ...(parsed.upgrades || {}) },
+          unlockedSkins: Array.isArray(parsed.unlockedSkins) && parsed.unlockedSkins.length ? parsed.unlockedSkins : ['default'],
+          achievements: { ...(parsed.achievements || {}) },
+          leaderboard: Array.isArray(parsed.leaderboard) ? parsed.leaderboard : []
+        };
+      } catch {
+        return structuredClone(defaultSave);
+      }
+    }
+
+    function saveProgress() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(save));
+      updateHud();
+      updateProfile();
+    }
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(window.innerWidth * dpr);
+      canvas.height = Math.floor(window.innerHeight * dpr);
+      canvas.style.width = window.innerWidth + 'px';
+      canvas.style.height = window.innerHeight + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      game.width = window.innerWidth;
+      game.height = window.innerHeight;
+      game.roadWidth = Math.min(game.width * 0.62, 420);
+      game.roadX = (game.width - game.roadWidth) / 2;
+      game.laneWidth = game.roadWidth / 3;
+      game.laneCenters = [0,1,2].map(i => game.roadX + game.laneWidth * (i + 0.5));
+      game.player.w = Math.min(game.laneWidth * 0.58, 68);
+      game.player.h = Math.min(game.height * 0.15, 108);
+      game.player.y = game.height - game.player.h - Math.max(120, game.height * 0.18);
+      game.player.x = game.laneCenters[game.player.lane] - game.player.w / 2;
+    }
+
+    function resetRun() {
+      const armor = save.upgrades.armor || 0;
+      const nitroLevel = save.upgrades.nitro || 0;
+      game.running = true;
+      game.paused = false;
+      game.over = false;
+      game.time = 0;
+      game.score = 0;
+      game.runCoins = 0;
+      game.distance = 0;
+      game.objects = [];
+      game.particles = [];
+      game.popups = [];
+      game.trafficSpawnTimer = 0.8;
+      game.coinSpawnTimer = 0.35;
+      game.shieldSpawnTimer = 7;
+      game.lastTimestamp = 0;
+      game.runStats = { startedRun: true, maxScoreRun: 0, maxCoinsRun: 0 };
+      game.player.lane = 1;
+      game.player.x = game.laneCenters[1] - game.player.w / 2;
+      game.player.lives = 3 + armor;
+      game.player.maxLives = 3 + armor;
+      game.player.shield = 0;
+      game.player.invuln = 0;
+      game.player.nitroMax = 70 + nitroLevel * 12;
+      game.player.nitro = game.player.nitroMax;
+      game.player.nitroCooldown = 0;
+      game.baseSpeed = 330 + (save.upgrades.engine || 0) * 18;
+      game.worldSpeed = game.baseSpeed;
+      menuLayer.classList.add('hidden');
+      modalLayer.classList.add('hidden');
+      nameLayer.classList.add('hidden');
+      updateHud();
+    }
+
+    function laneX(lane) {
+      return game.laneCenters[lane] - game.player.w / 2;
+    }
+
+    function rand(min, max) {
+      return Math.random() * (max - min) + min;
+    }
+
+    function choice(arr) {
+      return arr[Math.floor(Math.random() * arr.length)];
+    }
+
+    function spawnTraffic() {
+      const lane = Math.floor(Math.random() * 3);
+      const variant = choice(['sedan', 'van', 'sport']);
+      const hScale = variant === 'van' ? 1.15 : variant === 'sport' ? 0.9 : 1;
+      const wScale = variant === 'van' ? 0.95 : variant === 'sport' ? 0.9 : 1;
+      game.objects.push({
+        type: 'traffic',
+        lane,
+        x: game.laneCenters[lane] - (game.player.w * wScale) / 2,
+        y: -130,
+        w: game.player.w * wScale,
+        h: game.player.h * hScale,
+        speed: game.worldSpeed * rand(0.75, 1.12),
+        color: choice(['#ff6f91', '#ffb457', '#85d0ff', '#9e7dff', '#49ffb3'])
+      });
+    }
+
+    function spawnCoinCluster() {
+      const lane = Math.floor(Math.random() * 3);
+      const count = Math.random() < 0.45 ? 3 : 2;
+      for (let i = 0; i < count; i++) {
+        game.objects.push({
+          type: 'coin',
+          lane,
+          x: game.laneCenters[lane] - 11,
+          y: -70 - i * 62,
+          w: 22,
+          h: 22,
+          speed: game.worldSpeed * 0.92,
+          spin: rand(0, Math.PI * 2)
+        });
+      }
+    }
+
+    function spawnShield() {
+      const lane = Math.floor(Math.random() * 3);
+      game.objects.push({
+        type: 'shield',
+        lane,
+        x: game.laneCenters[lane] - 16,
+        y: -90,
+        w: 32,
+        h: 32,
+        speed: game.worldSpeed * 0.88,
+        pulse: 0
+      });
+    }
+
+    function spawnPopup(text, x, y, color = '#ffffff') {
+      game.popups.push({ text, x, y, color, life: 0.95 });
+    }
+
+    function addParticles(x, y, count, color) {
+      for (let i = 0; i < count; i++) {
+        game.particles.push({
+          x, y,
+          vx: rand(-80, 80),
+          vy: rand(-120, 40),
+          life: rand(0.3, 0.8),
+          maxLife: 1,
+          size: rand(2, 5),
+          color
+        });
+      }
+    }
+
+    function clamp(v, min, max) {
+      return Math.max(min, Math.min(max, v));
+    }
+
+    function rectsOverlap(a, b) {
+      return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+    }
+
+    function playerRect() {
+      return { x: game.player.x + 8, y: game.player.y + 10, w: game.player.w - 16, h: game.player.h - 18 };
+    }
+
+    function update(dt) {
+      if (!game.running || game.paused || game.over) return;
+
+      game.time += dt;
+      game.stripOffset += game.worldSpeed * dt;
+      game.parallax += game.worldSpeed * 0.35 * dt;
+      game.lanePulse += dt * 2.8;
+
+      const difficultyRamp = Math.min(1.85, 1 + game.time * 0.028);
+      const nitroBoost = game.boostPressed && game.player.nitro > 0 ? 1.35 : 1;
+      game.worldSpeed = game.baseSpeed * difficultyRamp * nitroBoost;
+
+      const nitroRecharge = 9 + (save.upgrades.nitro || 0) * 1.7;
+      if (game.boostPressed && game.player.nitro > 0) {
+        game.player.nitro = Math.max(0, game.player.nitro - 28 * dt);
+      } else {
+        game.player.nitro = Math.min(game.player.nitroMax, game.player.nitro + nitroRecharge * dt);
+      }
+
+      game.distance += game.worldSpeed * dt * 0.02;
+      game.score += dt * (20 + (save.upgrades.engine || 0) * 3) * (nitroBoost > 1 ? 1.2 : 1);
+      game.runStats.maxScoreRun = Math.max(game.runStats.maxScoreRun, Math.floor(game.score));
+      game.runStats.maxCoinsRun = Math.max(game.runStats.maxCoinsRun, game.runCoins);
+
+      if (game.leftPressed) game.player.lane = Math.max(0, game.player.lane - 1), game.leftPressed = false;
+      if (game.rightPressed) game.player.lane = Math.min(2, game.player.lane + 1), game.rightPressed = false;
+
+      const targetX = laneX(game.player.lane);
+      game.player.x += (targetX - game.player.x) * Math.min(1, game.player.moveLerp * 60 * dt);
+      game.player.shield = Math.max(0, game.player.shield - dt);
+      game.player.invuln = Math.max(0, game.player.invuln - dt);
+
+      game.trafficSpawnTimer -= dt;
+      game.coinSpawnTimer -= dt;
+      game.shieldSpawnTimer -= dt;
+
+      const trafficInterval = clamp(0.9 - game.time * 0.01, 0.34, 0.9);
+      const coinInterval = clamp(1.45 - game.time * 0.01, 0.55, 1.45);
+
+      if (game.trafficSpawnTimer <= 0) {
+        spawnTraffic();
+        if (Math.random() < 0.28 + game.time * 0.004) spawnTraffic();
+        game.trafficSpawnTimer = trafficInterval + rand(-0.08, 0.12);
+      }
+
+      if (game.coinSpawnTimer <= 0) {
+        spawnCoinCluster();
+        game.coinSpawnTimer = coinInterval + rand(-0.15, 0.12);
+      }
+
+      if (game.shieldSpawnTimer <= 0) {
+        spawnShield();
+        game.shieldSpawnTimer = rand(9, 14);
+      }
+
+      const magnetRadius = 44 + (save.upgrades.magnet || 0) * 26;
+      const coinMultiplier = 1 + (save.upgrades.coinMultiplier || 0) * 0.35;
+      const playerHitbox = playerRect();
+
+      for (let i = game.objects.length - 1; i >= 0; i--) {
+        const obj = game.objects[i];
+        obj.y += obj.speed * dt;
+
+        if (obj.type === 'coin') {
+          obj.spin += dt * 8;
+          const dx = (game.player.x + game.player.w / 2) - (obj.x + obj.w / 2);
+          const dy = (game.player.y + game.player.h / 2) - (obj.y + obj.h / 2);
+          const dist = Math.hypot(dx, dy);
+          if (dist < magnetRadius) {
+            obj.x += dx * Math.min(1, dt * 4.6);
+            obj.y += dy * Math.min(1, dt * 4.6);
+          }
+        }
+
+        if (obj.type === 'shield') obj.pulse += dt * 5;
+
+        if (rectsOverlap(playerHitbox, obj)) {
+          if (obj.type === 'traffic') {
+            if (game.player.shield > 0) {
+              spawnPopup('BLOCK', obj.x, obj.y, '#74d8ff');
+              addParticles(obj.x + obj.w / 2, obj.y + obj.h / 2, 12, '#74d8ff');
+              game.objects.splice(i, 1);
+              continue;
+            }
+            if (game.player.invuln <= 0) {
+              game.player.lives -= 1;
+              game.player.invuln = 1.2;
+              spawnPopup('-1 Leben', game.player.x + game.player.w / 2, game.player.y - 10, '#ff7f97');
+              addParticles(game.player.x + game.player.w / 2, game.player.y + game.player.h / 2, 16, '#ff7f97');
+              game.objects.splice(i, 1);
+              if (game.player.lives <= 0) {
+                endRun();
+                return;
+              }
+              continue;
+            }
+          }
+
+          if (obj.type === 'coin') {
+            const gained = Math.round(1 * coinMultiplier);
+            game.runCoins += gained;
+            spawnPopup('+' + gained, obj.x, obj.y, '#ffd86c');
+            addParticles(obj.x + obj.w / 2, obj.y + obj.h / 2, 8, '#ffd86c');
+            game.objects.splice(i, 1);
+            continue;
+          }
+
+          if (obj.type === 'shield') {
+            game.player.shield = 5.5;
+            spawnPopup('Shield', obj.x, obj.y, '#74d8ff');
+            addParticles(obj.x + obj.w / 2, obj.y + obj.h / 2, 10, '#74d8ff');
+            game.objects.splice(i, 1);
+            continue;
+          }
+        }
+
+        if (obj.y > game.height + 160) game.objects.splice(i, 1);
+      }
+
+      for (let i = game.particles.length - 1; i >= 0; i--) {
+        const p = game.particles[i];
+        p.life -= dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 180 * dt;
+        if (p.life <= 0) game.particles.splice(i, 1);
+      }
+
+      for (let i = game.popups.length - 1; i >= 0; i--) {
+        const p = game.popups[i];
+        p.life -= dt;
+        p.y -= 32 * dt;
+        if (p.life <= 0) game.popups.splice(i, 1);
+      }
+
+      updateHud();
+    }
+
+    function drawBackground() {
+      const sky = ctx.createLinearGradient(0, 0, 0, game.height);
+      sky.addColorStop(0, '#102f59');
+      sky.addColorStop(0.4, '#0a1730');
+      sky.addColorStop(1, '#04070d');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, game.width, game.height);
+
+      ctx.fillStyle = 'rgba(255,255,255,0.04)';
+      for (let i = 0; i < 18; i++) {
+        const x = (i * 137 + game.parallax * 0.35) % (game.width + 120) - 60;
+        const h = 80 + (i % 5) * 28;
+        ctx.fillRect(x, game.height * 0.12 + (i % 3) * 18, 26 + (i % 4) * 16, h);
+      }
+
+      ctx.fillStyle = 'rgba(255,255,255,0.03)';
+      for (let i = 0; i < 28; i++) {
+        const x = ((i * 79) + game.parallax * 0.75) % (game.width + 120) - 60;
+        ctx.fillRect(x, game.height * 0.18 + (i % 4) * 34, 16, 14 + (i % 3) * 22);
+      }
+    }
+
+    function drawRoad() {
+      ctx.fillStyle = '#1e232c';
+      ctx.fillRect(game.roadX, 0, game.roadWidth, game.height);
+
+      const sideGlow = ctx.createLinearGradient(game.roadX, 0, game.roadX + game.roadWidth, 0);
+      sideGlow.addColorStop(0, 'rgba(81,193,255,0.18)');
+      sideGlow.addColorStop(0.12, 'transparent');
+      sideGlow.addColorStop(0.88, 'transparent');
+      sideGlow.addColorStop(1, 'rgba(158,107,255,0.18)');
+      ctx.fillStyle = sideGlow;
+      ctx.fillRect(game.roadX, 0, game.roadWidth, game.height);
+
+      ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(game.roadX, 0);
+      ctx.lineTo(game.roadX, game.height);
+      ctx.moveTo(game.roadX + game.roadWidth, 0);
+      ctx.lineTo(game.roadX + game.roadWidth, game.height);
+      ctx.stroke();
+
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+      for (let i = 1; i < 3; i++) {
+        const x = game.roadX + i * game.laneWidth;
+        for (let y = -80 + (game.stripOffset % 80); y < game.height + 80; y += 80) {
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x, y + 42);
+          ctx.stroke();
+        }
+      }
+
+      ctx.fillStyle = 'rgba(255,255,255,0.06)';
+      for (let y = -60 + (game.stripOffset % 60); y < game.height + 60; y += 60) {
+        ctx.fillRect(game.roadX + game.roadWidth * 0.5 - 3, y, 6, 18);
+      }
+
+      for (let side = 0; side < 2; side++) {
+        const baseX = side === 0 ? game.roadX - 18 : game.roadX + game.roadWidth + 10;
+        for (let y = -80 + (game.stripOffset * 0.7 % 88); y < game.height + 80; y += 88) {
+          ctx.fillStyle = side === 0 ? 'rgba(113, 210, 255, 0.38)' : 'rgba(202, 136, 255, 0.35)';
+          ctx.fillRect(baseX, y, 8, 32);
+        }
+      }
+    }
+
+    function drawCar(x, y, w, h, color, accent, facing = 'up') {
+      ctx.save();
+      ctx.translate(x, y);
+
+      ctx.fillStyle = 'rgba(0,0,0,0.22)';
+      ctx.beginPath();
+      ctx.ellipse(w / 2, h + 8, w * 0.42, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.roundRect(0, 6, w, h - 12, 16);
+      ctx.fill();
+
+      ctx.fillStyle = accent;
+      ctx.fillRect(w * 0.18, 18, w * 0.64, h * 0.18);
+      ctx.fillRect(w * 0.18, h * 0.6, w * 0.64, h * 0.12);
+
+      ctx.fillStyle = '#18202e';
+      ctx.roundRect(w * 0.2, h * 0.28, w * 0.6, h * 0.24, 10);
+      ctx.fill();
+
+      ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      ctx.fillRect(w * 0.08, h * 0.14, w * 0.12, 10);
+      ctx.fillRect(w * 0.8, h * 0.14, w * 0.12, 10);
+
+      if (facing === 'up') {
+        ctx.fillStyle = '#ffd86c';
+        ctx.fillRect(w * 0.08, 8, w * 0.14, 8);
+        ctx.fillRect(w * 0.78, 8, w * 0.14, 8);
+      } else {
+        ctx.fillStyle = '#ff7d94';
+        ctx.fillRect(w * 0.08, h - 16, w * 0.14, 8);
+        ctx.fillRect(w * 0.78, h - 16, w * 0.14, 8);
+      }
+
+      ctx.fillStyle = '#0e131c';
+      ctx.fillRect(4, 18, 8, 22);
+      ctx.fillRect(w - 12, 18, 8, 22);
+      ctx.fillRect(4, h - 40, 8, 22);
+      ctx.fillRect(w - 12, h - 40, 8, 22);
+
+      ctx.restore();
+    }
+
+    function drawCoin(obj) {
+      const cx = obj.x + obj.w / 2;
+      const cy = obj.y + obj.h / 2;
+      const scaleX = Math.abs(Math.cos(obj.spin)) * 0.95 + 0.18;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(scaleX, 1);
+      const grad = ctx.createLinearGradient(-10, -10, 10, 10);
+      grad.addColorStop(0, '#fff5b7');
+      grad.addColorStop(0.4, '#ffd95c');
+      grad.addColorStop(1, '#e6a908');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(0, 0, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      ctx.fillRect(-3, -6, 6, 12);
+      ctx.restore();
+    }
+
+    function drawShield(obj) {
+      const cx = obj.x + obj.w / 2;
+      const cy = obj.y + obj.h / 2;
+      const pulse = 1 + Math.sin(obj.pulse) * 0.08;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(pulse, pulse);
+      ctx.strokeStyle = 'rgba(116,216,255,0.95)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, 15, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(116,216,255,0.28)';
+      ctx.beginPath();
+      ctx.arc(0, 0, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawPlayer() {
+      const skin = skinCatalog.find(s => s.id === save.selectedSkin) || skinCatalog[0];
+      drawCar(game.player.x, game.player.y, game.player.w, game.player.h, skin.color, skin.accent, 'up');
+
+      if (game.player.shield > 0) {
+        const cx = game.player.x + game.player.w / 2;
+        const cy = game.player.y + game.player.h / 2;
+        ctx.strokeStyle = 'rgba(116,216,255,0.85)';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(cx, cy, game.player.w * 0.7 + Math.sin(game.time * 7) * 2, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      if (game.player.invuln > 0) {
+        ctx.fillStyle = 'rgba(255,255,255,' + (0.12 + Math.sin(game.time * 26) * 0.08 + 0.1) + ')';
+        ctx.roundRect(game.player.x - 4, game.player.y - 4, game.player.w + 8, game.player.h + 8, 20);
+        ctx.fill();
+      }
+    }
+
+    function drawObjects() {
+      for (const obj of game.objects) {
+        if (obj.type === 'traffic') drawCar(obj.x, obj.y, obj.w, obj.h, obj.color, '#ffffff99', 'down');
+        if (obj.type === 'coin') drawCoin(obj);
+        if (obj.type === 'shield') drawShield(obj);
+      }
+    }
+
+    function drawParticles() {
+      for (const p of game.particles) {
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    function drawPopups() {
+      for (const p of game.popups) {
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.fillStyle = p.color;
+        ctx.font = '800 18px Inter, Arial';
+        ctx.textAlign = 'center';
+        ctx.fillText(p.text, p.x, p.y);
+      }
+      ctx.globalAlpha = 1;
+      ctx.textAlign = 'left';
+    }
+
+    function drawPausedOverlay() {
+      if (!game.paused || game.over) return;
+      ctx.fillStyle = 'rgba(2,6,14,0.48)';
+      ctx.fillRect(0, 0, game.width, game.height);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 34px Inter, Arial';
+      ctx.textAlign = 'center';
+      ctx.fillText('Pausiert', game.width / 2, game.height / 2);
+      ctx.font = '600 18px Inter, Arial';
+      ctx.fillStyle = 'rgba(255,255,255,0.8)';
+      ctx.fillText('Öffne das Menü und tippe auf Pause/Weiter', game.width / 2, game.height / 2 + 34);
+      ctx.textAlign = 'left';
+    }
+
+    function render() {
+      drawBackground();
+      drawRoad();
+      drawObjects();
+      drawPlayer();
+      drawParticles();
+      drawPopups();
+      drawPausedOverlay();
+    }
+
+    function loop(timestamp) {
+      if (!game.lastTimestamp) game.lastTimestamp = timestamp;
+      const dt = Math.min(0.033, (timestamp - game.lastTimestamp) / 1000 || 0);
+      game.lastTimestamp = timestamp;
+      update(dt);
+      render();
+      requestAnimationFrame(loop);
+    }
+
+    function updateHud() {
+      scoreLabel.textContent = Math.floor(game.score).toLocaleString('de-DE');
+      bestLabel.textContent = (save.bestScore || 0).toLocaleString('de-DE');
+      bankLabel.textContent = Math.floor(save.bankCoins).toLocaleString('de-DE');
+      livesLabel.textContent = String(game.player.lives || (3 + (save.upgrades.armor || 0)));
+      speedLabel.textContent = Math.floor(game.worldSpeed || game.baseSpeed).toLocaleString('de-DE');
+      nitroFill.style.width = ((game.player.nitro / Math.max(1, game.player.nitroMax)) * 100).toFixed(1) + '%';
+    }
+
+    function updateProfile() {
+      profileSummary.innerHTML = [
+        'Bank-Coins: <strong>' + Math.floor(save.bankCoins) + '</strong>',
+        'Bestscore: <strong>' + Math.floor(save.bestScore) + '</strong>',
+        'Runs: <strong>' + Math.floor(save.totalRuns) + '</strong>',
+        'Skins: <strong>' + save.unlockedSkins.length + '/' + skinCatalog.length + '</strong>'
+      ].join('<br>');
+    }
+
+    function formatUpgradeLevel(id) {
+      return save.upgrades[id] || 0;
+    }
+
+    function upgradeCost(id, level) {
+      const base = upgradeCatalog.find(u => u.id === id).baseCost;
+      return Math.floor(base * Math.pow(1.55, level));
+    }
+
+    function buyUpgrade(id) {
+      const item = upgradeCatalog.find(u => u.id === id);
+      const level = save.upgrades[id] || 0;
+      if (level >= item.maxLevel) return;
+      const cost = upgradeCost(id, level);
+      if (save.bankCoins < cost) return alert('Nicht genug Coins.');
+      save.bankCoins -= cost;
+      save.upgrades[id] = level + 1;
+      saveProgress();
+      openShop('upgrades');
+    }
+
+    function buySkin(id) {
+      const item = skinCatalog.find(s => s.id === id);
+      if (!item || save.unlockedSkins.includes(id)) return;
+      if (save.bankCoins < item.cost) return alert('Nicht genug Coins.');
+      save.bankCoins -= item.cost;
+      save.unlockedSkins.push(id);
+      saveProgress();
+      openShop('skins');
+    }
+
+    function selectSkin(id) {
+      if (!save.unlockedSkins.includes(id)) return;
+      save.selectedSkin = id;
+      saveProgress();
+      openShop('skins');
+    }
+
+    function renderShop(tab = 'skins') {
+      modalTitle.textContent = 'Shop & Garage';
+      shopTabs.classList.remove('hidden');
+      [...shopTabs.querySelectorAll('.tab')].forEach(btn => btn.classList.toggle('active', btn.dataset.tab === tab));
+
+      if (tab === 'skins') {
+        modalContent.innerHTML = `
+          <p class="tiny">Bank-Coins: <strong>${Math.floor(save.bankCoins)}</strong> · Ausgewählter Skin: <strong>${skinCatalog.find(s => s.id === save.selectedSkin)?.name || '—'}</strong></p>
+          <div class="grid">
+            ${skinCatalog.map(skin => {
+              const owned = save.unlockedSkins.includes(skin.id);
+              const selected = save.selectedSkin === skin.id;
+              return `
+                <div class="item">
+                  <h3>${skin.name}</h3>
+                  <div class="badge-row"><div class="badge">Farbe</div><div class="badge">${owned ? 'Freigeschaltet' : 'Gesperrt'}</div>${selected ? '<div class="badge">Ausgewählt</div>' : ''}</div>
+                  <div class="meta">${skin.desc}</div>
+                  <div class="price">${skin.cost === 0 ? 'Kostenlos' : skin.cost + ' Coins'}</div>
+                  <div class="actions">
+                    ${owned
+                      ? `<button class="small-btn" onclick="window.__game.selectSkin('${skin.id}')">${selected ? 'Aktiv' : 'Auswählen'}</button>`
+                      : `<button class="small-btn" onclick="window.__game.buySkin('${skin.id}')">Kaufen</button>`}
+                  </div>
+                </div>`;
+            }).join('')}
+          </div>`;
+      } else {
+        modalContent.innerHTML = `
+          <p class="tiny">Upgrades verbessern dein Auto dauerhaft.</p>
+          <div class="grid">
+            ${upgradeCatalog.map(item => {
+              const level = formatUpgradeLevel(item.id);
+              const maxed = level >= item.maxLevel;
+              const cost = maxed ? 'Max' : upgradeCost(item.id, level) + ' Coins';
+              return `
+                <div class="item">
+                  <h3>${item.name}</h3>
+                  <div class="badge-row"><div class="badge">Level ${level}/${item.maxLevel}</div></div>
+                  <div class="meta">${item.desc}</div>
+                  <div class="price">${cost}</div>
+                  <div class="actions">
+                    <button class="small-btn" ${maxed ? 'disabled' : ''} onclick="window.__game.buyUpgrade('${item.id}')">${maxed ? 'Maximal' : 'Verbessern'}</button>
+                  </div>
+                </div>`;
+            }).join('')}
+          </div>`;
+      }
+    }
+
+    function openShop(tab = 'skins') {
+      modalLayer.classList.remove('hidden');
+      renderShop(tab);
+    }
+
+    function renderLeaderboard() {
+      modalTitle.textContent = 'Lokales Leaderboard';
+      shopTabs.classList.add('hidden');
+      const rows = save.leaderboard.length
+        ? save.leaderboard.map((entry, index) => `
+            <tr>
+              <td>#${index + 1}</td>
+              <td>${escapeHtml(entry.name)}</td>
+              <td>${Math.floor(entry.score).toLocaleString('de-DE')}</td>
+              <td>${Math.floor(entry.coins)}</td>
+            </tr>`).join('')
+        : '<tr><td colspan="4">Noch keine Einträge.</td></tr>';
+
+      modalContent.innerHTML = `
+        <p class="tiny">Hier siehst du die Top-Runs auf diesem Gerät.</p>
+        <table>
+          <thead>
+            <tr><th>Platz</th><th>Name</th><th>Punkte</th><th>Run-Coins</th></tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>`;
+      modalLayer.classList.remove('hidden');
+    }
+
+    function renderAchievements() {
+      modalTitle.textContent = 'Achievements';
+      shopTabs.classList.add('hidden');
+      modalContent.innerHTML = `
+        <p class="tiny">Erfülle Ziele und kassiere Bonus-Coins.</p>
+        <div class="grid">
+          ${achievementCatalog.map(a => {
+            const unlocked = !!save.achievements[a.id];
+            return `
+              <div class="item">
+                <h3>${a.name}</h3>
+                <div class="badge-row"><div class="badge">Belohnung: ${a.reward} Coins</div><div class="badge">${unlocked ? 'Erledigt' : 'Offen'}</div></div>
+                <div class="meta">${a.desc}</div>
+              </div>`;
+          }).join('')}
+        </div>`;
+      modalLayer.classList.remove('hidden');
+    }
+
+    function checkAchievements() {
+      let gained = 0;
+      for (const a of achievementCatalog) {
+        if (save.achievements[a.id]) continue;
+        if (a.check(save, game.runStats)) {
+          save.achievements[a.id] = true;
+          save.bankCoins += a.reward;
+          gained += a.reward;
+        }
+      }
+      if (gained > 0) alert('Achievement-Belohnung: +' + gained + ' Coins');
+    }
+
+    function endRun() {
+      game.over = true;
+      game.running = false;
+      const score = Math.floor(game.score);
+      const coins = Math.floor(game.runCoins);
+      save.bankCoins += coins;
+      save.bestScore = Math.max(save.bestScore, score);
+      save.totalRuns += 1;
+      save.totalCoinsCollected += coins;
+      save.totalDistance += Math.floor(game.distance);
+      checkAchievements();
+      saveProgress();
+      gameOverSummary.innerHTML = `Punkte: <strong>${score}</strong><br>Run-Coins: <strong>${coins}</strong><br>Bestscore: <strong>${save.bestScore}</strong>`;
+      nameInput.value = '';
+      nameLayer.classList.remove('hidden');
+      menuLayer.classList.remove('hidden');
+    }
+
+    function saveScore(name) {
+      const entry = {
+        name: name || 'Player',
+        score: Math.floor(game.score),
+        coins: Math.floor(game.runCoins),
+        date: Date.now()
+      };
+      save.leaderboard.push(entry);
+      save.leaderboard.sort((a, b) => b.score - a.score || b.coins - a.coins || a.date - b.date);
+      save.leaderboard = save.leaderboard.slice(0, 10);
+      saveProgress();
+      nameLayer.classList.add('hidden');
+      renderLeaderboard();
+    }
+
+    function openMenu() {
+      menuLayer.classList.remove('hidden');
+    }
+
+    function closeModal() {
+      modalLayer.classList.add('hidden');
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, s => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[s]));
+    }
+
+    function resetProgress() {
+      if (!confirm('Wirklich alles löschen?')) return;
+      save = structuredClone(defaultSave);
+      saveProgress();
+      renderAchievements();
+      closeModal();
+      openMenu();
+    }
+
+    document.getElementById('startBtn').addEventListener('click', () => resetRun());
+    document.getElementById('shopBtn').addEventListener('click', () => openShop('skins'));
+    document.getElementById('leaderBtn').addEventListener('click', renderLeaderboard);
+    document.getElementById('achBtn').addEventListener('click', renderAchievements);
+    document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+    document.getElementById('pauseFromMenu').addEventListener('click', () => {
+      if (!game.over) {
+        game.paused = !game.paused;
+        menuLayer.classList.add('hidden');
+      }
+    });
+    document.getElementById('resetProgressBtn').addEventListener('click', resetProgress);
+    document.getElementById('saveScoreBtn').addEventListener('click', () => saveScore(nameInput.value.trim().slice(0, 14)));
+    document.getElementById('skipScoreBtn').addEventListener('click', () => {
+      nameLayer.classList.add('hidden');
+      openMenu();
+    });
+
+    shopTabs.addEventListener('click', (e) => {
+      const btn = e.target.closest('.tab');
+      if (!btn) return;
+      renderShop(btn.dataset.tab);
+    });
+
+    function bindControlButton(id, onPress, onRelease) {
+      const el = document.getElementById(id);
+      const start = (e) => {
+        e.preventDefault();
+        el.classList.add('active');
+        onPress();
+      };
+      const end = (e) => {
+        if (e) e.preventDefault();
+        el.classList.remove('active');
+        onRelease?.();
+      };
+      ['pointerdown', 'touchstart', 'mousedown'].forEach(evt => el.addEventListener(evt, start, { passive: false }));
+      ['pointerup', 'pointercancel', 'touchend', 'touchcancel', 'mouseup', 'mouseleave'].forEach(evt => el.addEventListener(evt, end, { passive: false }));
+    }
+
+    bindControlButton('leftBtn', () => { if (game.running && !game.paused && !game.over) game.leftPressed = true; });
+    bindControlButton('rightBtn', () => { if (game.running && !game.paused && !game.over) game.rightPressed = true; });
+    bindControlButton('boostBtn', () => { if (game.running && !game.paused && !game.over) game.boostPressed = true; }, () => { game.boostPressed = false; });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') game.leftPressed = true;
+      if (e.code === 'ArrowRight' || e.code === 'KeyD') game.rightPressed = true;
+      if (e.code === 'Space' || e.code === 'ArrowUp') game.boostPressed = true;
+      if (e.code === 'Escape') openMenu();
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'Space' || e.code === 'ArrowUp') game.boostPressed = false;
+    });
+
+    window.addEventListener('resize', resize);
+    window.addEventListener('pointerdown', () => {
+      if (!game.running && !game.over && menuLayer.classList.contains('hidden')) openMenu();
+    });
+
+    window.__game = { buyUpgrade, buySkin, selectSkin };
+
+    resize();
+    updateProfile();
+    updateHud();
+    render();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
